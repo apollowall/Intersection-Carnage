@@ -9,81 +9,39 @@
 <title>Intersection Carnage</title>
 <link rel="manifest" href="manifest.json">
 <style>
-body { 
-  margin: 0; 
-  background: #1a1a1a; 
-  color: #fff; 
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; 
-  overflow: hidden; 
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-#gameCanvas { 
-  display: block; 
-  margin: 0 auto; 
-  background: #3a3a3a; 
-  touch-action: none;
-  width: 100vw;
-  height: 100vh;
-  object-fit: contain;
-}
-#ui {
-  position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.75); padding: 12px; border-radius: 12px;
-  font-size: 15px; line-height: 1.5; pointer-events: none; max-width: 90vw;
-  z-index: 10;
-}
-#ui button { pointer-events: auto; padding: 10px 18px; font-size: 16px; margin-top: 8px; cursor: pointer; background: #c00; color: white; border: none; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
-#instructions { 
-  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.75); 
-  padding: 10px 16px; border-radius: 10px; text-align: center; font-size: 13px; max-width: 90vw; 
-  pointer-events: none; z-index: 10;
-}
-.score-big { font-size: 24px; font-weight: bold; color: #ff0; }
-.goal { color: #0f0; }
+body { margin:0; background:#0a0a0a; color:#fff; font-family:-apple-system,BlinkMacSystemFont,sans-serif; overflow:hidden; touch-action:none; -webkit-user-select:none; }
+#gameCanvas { display:block; margin:0 auto; background:#1a1a1a; touch-action:none; width:100vw; height:100vh; object-fit:contain; }
+#ui { position:absolute; top:12px; left:12px; background:rgba(0,0,0,0.65); padding:14px 16px; border-radius:14px; font-size:15px; line-height:1.5; pointer-events:none; backdrop-filter:blur(8px); z-index:10; }
+#ui button { pointer-events:auto; padding:10px 20px; font-size:16px; margin-top:10px; background:#e74c3c; color:white; border:none; border-radius:10px; }
+.score-big { font-size:26px; font-weight:700; color:#f1c40f; }
+.goal { color:#2ecc71; }
+#instructions { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.65); padding:12px 18px; border-radius:12px; text-align:center; font-size:14px; max-width:92vw; pointer-events:none; backdrop-filter:blur(8px); }
 </style>
 </head>
 <body>
 <canvas id="gameCanvas" width="900" height="650"></canvas>
 <div id="ui">
   <div>Attempt: <span id="attemptNum">1</span> / 3</div>
-  <div>Current Score: <span id="currentScore" class="score-big">0</span></div>
-  <div id="timerDisplay">Time remaining: 7.0s</div>
-  <div>Highest so far: <span id="highScore" class="goal">0</span></div>
-  <div id="status">Aim and flick to launch!</div>
+  <div>Score: <span id="currentScore" class="score-big">0</span></div>
+  <div id="timerDisplay">Time: 7.0s</div>
+  <div>High: <span id="highScore" class="goal">0</span></div>
+  <div id="status">Drag to aim & launch</div>
   <button id="nextBtn" style="display:none;">Next Attempt</button>
-  <button id="continueBtn" style="display:none;">Keep Playing (Beat the Goal)</button>
+  <button id="continueBtn" style="display:none;">Beat High Score</button>
 </div>
-<div id="instructions">
-  Touch & drag from the red car to aim direction and power. Release to launch!<br>
-  Cause maximum pile-up damage in 7 seconds.
-</div>
+<div id="instructions">Touch & drag from the red car. Release to launch into the intersection.</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 <script>
-const { Engine, Render, Runner, World, Bodies, Body, Events, Composite } = Matter;
+const { Engine, Runner, World, Bodies, Body, Events, Composite } = Matter;
 
 const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
 const engine = Engine.create({ gravity: { x: 0, y: 0 } });
 const world = engine.world;
-
-const render = Render.create({
-  canvas: canvas,
-  engine: engine,
-  options: {
-    width: 900,
-    height: 650,
-    wireframes: false,
-    background: '#2c3e50',
-    showAngleIndicator: false
-  }
-});
-
 const runner = Runner.create();
 Runner.run(runner, engine);
-Render.run(render);
 
-// UI elements
 const attemptNumEl = document.getElementById('attemptNum');
 const currentScoreEl = document.getElementById('currentScore');
 const timerDisplayEl = document.getElementById('timerDisplay');
@@ -92,35 +50,142 @@ const statusEl = document.getElementById('status');
 const nextBtn = document.getElementById('nextBtn');
 const continueBtn = document.getElementById('continueBtn');
 
-// Game state
-let attempt = 1;
-let scores = [];
-let highScore = 0;
-let currentScore = 0;
-let launched = false;
-let scoringActive = false;
-let timeLeft = 7.0;
-let playerCar;
-let aimStart = null;
-let aimCurrent = null;
-let gameOver = false;
-let sessionComplete = false;
-
-// Colors for NY vibe
-const TAXI_YELLOW = '#f1c40f';
+let attempt = 1, scores = [], highScore = 0, currentScore = 0;
+let launched = false, scoringActive = false, timeLeft = 7.0;
+let playerCar, aimStart = null, aimCurrent = null, gameOver = false;
+let particles = [];
+let screenShake = 0;
 
 function getCanvasCoords(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
   return {
-    x: (clientX - rect.left) * scaleX,
-    y: (clientY - rect.top) * scaleY
+    x: (clientX - rect.left) * (canvas.width / rect.width),
+    y: (clientY - rect.top) * (canvas.height / rect.height)
   };
+}
+
+function createParticle(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 12,
+      vy: (Math.random() - 0.5) * 12,
+      life: 1,
+      color,
+      size: 2 + Math.random() * 4
+    });
+  }
+  screenShake = Math.min(12, screenShake + 4);
+}
+
+function drawCar(body, isPlayer = false) {
+  const { x, y } = body.position;
+  const angle = body.angle;
+  const w = body.bounds.max.x - body.bounds.min.x;
+  const h = body.bounds.max.y - body.bounds.min.y;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, w * 0.45, h * 0.35, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body
+  const color = body.render.fillStyle || '#e74c3c';
+  ctx.fillStyle = color;
+  roundRect(ctx, -w/2 + 2, -h/2 + 2, w - 4, h - 4, 6);
+  ctx.fill();
+
+  // Windows
+  ctx.fillStyle = isPlayer ? '#1a1a2e' : '#0d1b2a';
+  roundRect(ctx, -w/2 + 8, -h/2 + 6, w - 16, h * 0.45, 3);
+  ctx.fill();
+
+  // Headlights / taillights
+  ctx.fillStyle = isPlayer ? '#fff' : '#ffeb3b';
+  ctx.fillRect(-w/2 + 4, -h/2 + 4, 6, 4);
+  ctx.fillRect(w/2 - 10, -h/2 + 4, 6, 4);
+  ctx.fillStyle = '#c0392b';
+  ctx.fillRect(-w/2 + 4, h/2 - 8, 6, 4);
+  ctx.fillRect(w/2 - 10, h/2 - 8, 6, 4);
+
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawBackground() {
+  // Sky / distant buildings
+  ctx.fillStyle = '#1a252f';
+  ctx.fillRect(0, 0, 900, 650);
+
+  // Buildings
+  ctx.fillStyle = '#2c3e50';
+  for (let i = 0; i < 8; i++) {
+    const bh = 80 + Math.sin(i) * 40;
+    ctx.fillRect(40 + i * 110, 40, 90, bh);
+    ctx.fillStyle = '#34495e';
+    for (let w = 0; w < 3; w++) {
+      for (let h = 0; h < 4; h++) {
+        if (Math.random() > 0.4) ctx.fillRect(50 + i * 110 + w * 22, 55 + h * 18, 12, 10);
+      }
+    }
+    ctx.fillStyle = '#2c3e50';
+  }
+
+  // Sidewalks
+  ctx.fillStyle = '#7f8c8d';
+  ctx.fillRect(0, 200, 900, 50);
+  ctx.fillRect(0, 400, 900, 50);
+  ctx.fillRect(250, 0, 50, 650);
+  ctx.fillRect(600, 0, 50, 650);
+
+  // Road
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(0, 250, 900, 150);
+  ctx.fillRect(300, 0, 300, 650);
+
+  // Lane markings
+  ctx.strokeStyle = '#f1c40f';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([25, 18]);
+  ctx.beginPath();
+  ctx.moveTo(450, 0); ctx.lineTo(450, 650);
+  ctx.moveTo(0, 325); ctx.lineTo(900, 325);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Crosswalks
+  ctx.strokeStyle = '#ecf0f1';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(390, 255 + i * 12); ctx.lineTo(510, 255 + i * 12);
+    ctx.moveTo(390, 385 + i * 12); ctx.lineTo(510, 385 + i * 12);
+    ctx.stroke();
+  }
 }
 
 function resetScene() {
   Composite.clear(world, false);
+  particles = [];
+  screenShake = 0;
   currentScore = 0;
   launched = false;
   scoringActive = false;
@@ -129,234 +194,173 @@ function resetScene() {
   aimCurrent = null;
   gameOver = false;
   currentScoreEl.textContent = '0';
-  timerDisplayEl.textContent = 'Time remaining: 7.0s';
-  statusEl.textContent = 'Aim and flick to launch!';
+  timerDisplayEl.textContent = 'Time: 7.0s';
+  statusEl.textContent = 'Drag to aim & launch';
   nextBtn.style.display = 'none';
   continueBtn.style.display = 'none';
 
-  // Boundaries
   const walls = [
-    Bodies.rectangle(450, -20, 900, 40, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(450, 670, 900, 40, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(-20, 325, 40, 650, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(920, 325, 40, 650, { isStatic: true, render: { visible: false } })
+    Bodies.rectangle(450, -30, 900, 60, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(450, 680, 900, 60, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(-30, 325, 60, 650, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(930, 325, 60, 650, { isStatic: true, render: { visible: false } })
   ];
   World.add(world, walls);
 
-  // Player car
-  playerCar = Bodies.rectangle(450, 520, 50, 28, {
-    label: 'player',
-    density: 0.002,
-    friction: 0.05,
-    frictionAir: 0.02,
-    restitution: 0.4,
+  playerCar = Bodies.rectangle(450, 530, 52, 30, {
+    label: 'player', density: 0.002, friction: 0.05, frictionAir: 0.02, restitution: 0.45,
     render: { fillStyle: '#e74c3c' }
   });
   World.add(world, playerCar);
 
-  // AI Traffic
-  const trafficConfigs = [
-    { x: 150, y: 310, w: 55, h: 26, vx: 4, color: TAXI_YELLOW },
-    { x: 80, y: 340, w: 48, h: 24, vx: 3.5, color: '#3498db' },
-    { x: 750, y: 310, w: 52, h: 26, vx: -3.8, color: '#2ecc71' },
-    { x: 820, y: 340, w: 50, h: 25, vx: -4.2, color: '#9b59b6' },
-    { x: 430, y: 120, w: 26, h: 55, vy: 3.2, color: '#e67e22' },
-    { x: 470, y: 80, w: 28, h: 50, vy: 4, color: '#1abc9c' },
-    { x: 200, y: 480, w: 50, h: 26, vx: 2.5, color: '#f39c12' }
+  const traffic = [
+    { x: 140, y: 305, w: 58, h: 28, vx: 4.2, color: '#f1c40f' },
+    { x: 70, y: 345, w: 50, h: 26, vx: 3.6, color: '#3498db' },
+    { x: 760, y: 305, w: 54, h: 28, vx: -4.0, color: '#2ecc71' },
+    { x: 830, y: 345, w: 52, h: 26, vx: -4.4, color: '#9b59b6' },
+    { x: 425, y: 110, w: 28, h: 58, vy: 3.4, color: '#e67e22' },
+    { x: 475, y: 70, w: 30, h: 54, vy: 4.1, color: '#1abc9c' },
+    { x: 190, y: 490, w: 52, h: 28, vx: 2.8, color: '#f39c12' }
   ];
-
-  trafficConfigs.forEach(cfg => {
-    const car = Bodies.rectangle(cfg.x, cfg.y, cfg.w, cfg.h, {
-      label: 'traffic',
-      density: 0.0018,
-      friction: 0.04,
-      frictionAir: 0.015,
-      restitution: 0.5,
-      render: { fillStyle: cfg.color }
+  traffic.forEach(t => {
+    const car = Bodies.rectangle(t.x, t.y, t.w, t.h, {
+      label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.015, restitution: 0.5,
+      render: { fillStyle: t.color }
     });
-    Body.setVelocity(car, { x: cfg.vx || 0, y: cfg.vy || 0 });
+    Body.setVelocity(car, { x: t.vx || 0, y: t.vy || 0 });
     World.add(world, car);
   });
 
   // Objects
-  const objects = [
-    { x: 180, y: 200, w: 40, h: 30, color: '#8e44ad', label: 'cart' },
-    { x: 720, y: 200, w: 38, h: 32, color: '#8e44ad', label: 'cart' },
-    { x: 180, y: 450, w: 42, h: 28, color: '#8e44ad', label: 'cart' },
-    { x: 720, y: 450, w: 40, h: 30, color: '#8e44ad', label: 'cart' },
-    { x: 280, y: 240, w: 12, h: 50, color: '#f1c40f', label: 'sign' },
-    { x: 620, y: 240, w: 12, h: 50, color: '#f1c40f', label: 'sign' },
-    { x: 280, y: 410, w: 12, h: 50, color: '#f1c40f', label: 'sign' },
-    { x: 620, y: 410, w: 12, h: 50, color: '#f1c40f', label: 'sign' },
-    { x: 350, y: 180, w: 8, h: 70, color: '#7f8c8d', label: 'light' },
-    { x: 550, y: 180, w: 8, h: 70, color: '#7f8c8d', label: 'light' },
-    { x: 350, y: 470, w: 8, h: 70, color: '#7f8c8d', label: 'light' },
-    { x: 550, y: 470, w: 8, h: 70, color: '#7f8c8d', label: 'light' }
+  const objs = [
+    { x: 170, y: 190, w: 42, h: 32, color: '#8e44ad', label: 'cart' },
+    { x: 730, y: 190, w: 40, h: 34, color: '#8e44ad', label: 'cart' },
+    { x: 170, y: 460, w: 44, h: 30, color: '#8e44ad', label: 'cart' },
+    { x: 730, y: 460, w: 42, h: 32, color: '#8e44ad', label: 'cart' },
+    { x: 270, y: 230, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
+    { x: 630, y: 230, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
+    { x: 270, y: 420, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
+    { x: 630, y: 420, w: 14, h: 55, color: '#f1c40f', label: 'sign' }
   ];
-
-  objects.forEach(obj => {
-    const body = Bodies.rectangle(obj.x, obj.y, obj.w, obj.h, {
-      label: obj.label,
-      density: 0.001,
-      friction: 0.1,
-      restitution: 0.3,
-      render: { fillStyle: obj.color }
-    });
-    World.add(world, body);
+  objs.forEach(o => {
+    World.add(world, Bodies.rectangle(o.x, o.y, o.w, o.h, {
+      label: o.label, density: 0.001, friction: 0.1, restitution: 0.35,
+      render: { fillStyle: o.color }
+    }));
   });
-
-  // Stop signs
-  const stops = [
-    Bodies.circle(320, 270, 15, { isStatic: true, render: { fillStyle: '#e74c3c' } }),
-    Bodies.circle(580, 270, 15, { isStatic: true, render: { fillStyle: '#e74c3c' } }),
-    Bodies.circle(320, 380, 15, { isStatic: true, render: { fillStyle: '#e74c3c' } }),
-    Bodies.circle(580, 380, 15, { isStatic: true, render: { fillStyle: '#e74c3c' } })
-  ];
-  World.add(world, stops);
 }
 
-// Collision scoring
-Events.on(engine, 'collisionStart', (event) => {
+Events.on(engine, 'collisionStart', (e) => {
   if (!scoringActive) return;
-  event.pairs.forEach(pair => {
-    const { bodyA, bodyB } = pair;
-    const relVel = Math.hypot(
-      bodyA.velocity.x - bodyB.velocity.x,
-      bodyA.velocity.y - bodyB.velocity.y
-    );
-    if (relVel > 1.5) {
-      let points = Math.floor(relVel * 8);
-      if (bodyA.label === 'cart' || bodyB.label === 'cart') points += 50;
-      if (bodyA.label === 'sign' || bodyB.label === 'sign') points += 30;
-      if (bodyA.label === 'light' || bodyB.label === 'light') points += 40;
-      if ((bodyA.label === 'traffic' && bodyB.label === 'player') ||
-          (bodyB.label === 'traffic' && bodyA.label === 'player')) points += 20;
-      if (relVel > 6) points *= 1.5;
-      currentScore += Math.floor(points);
+  e.pairs.forEach(pair => {
+    const a = pair.bodyA, b = pair.bodyB;
+    const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
+    if (rel > 1.8) {
+      let pts = Math.floor(rel * 9);
+      if (a.label === 'cart' || b.label === 'cart') pts += 60;
+      if (a.label === 'sign' || b.label === 'sign') pts += 35;
+      if ((a.label === 'traffic' && b.label === 'player') || (b.label === 'traffic' && a.label === 'player')) pts += 25;
+      if (rel > 7) pts = Math.floor(pts * 1.6);
+      currentScore += pts;
       currentScoreEl.textContent = currentScore;
+
+      const mx = (a.position.x + b.position.x) / 2;
+      const my = (a.position.y + b.position.y) / 2;
+      createParticle(mx, my, '#ff6b6b', Math.min(16, Math.floor(rel)));
     }
   });
 });
 
-// Unified pointer handling (mouse + touch)
-function startAim(clientX, clientY) {
-  if (launched || gameOver) return;
-  const coords = getCanvasCoords(clientX, clientY);
-  aimStart = coords;
-  aimCurrent = { ...coords };
-}
-
-function moveAim(clientX, clientY) {
-  if (!aimStart || launched) return;
-  aimCurrent = getCanvasCoords(clientX, clientY);
-}
-
+function startAim(x, y) { if (!launched && !gameOver) { aimStart = getCanvasCoords(x, y); aimCurrent = { ...aimStart }; } }
+function moveAim(x, y) { if (aimStart && !launched) aimCurrent = getCanvasCoords(x, y); }
 function endAim() {
   if (!aimStart || launched) return;
-  const dx = aimCurrent.x - aimStart.x;
-  const dy = aimCurrent.y - aimStart.y;
+  const dx = aimCurrent.x - aimStart.x, dy = aimCurrent.y - aimStart.y;
   const dist = Math.hypot(dx, dy);
-  if (dist < 20) { aimStart = null; return; }
-
-  const power = Math.min(dist / 80, 1.5);
+  if (dist < 25) { aimStart = null; return; }
+  const power = Math.min(dist / 90, 1.6);
   const angle = Math.atan2(dy, dx);
-  const speed = 8 + power * 12;
-
-  Body.setVelocity(playerCar, {
-    x: Math.cos(angle) * speed,
-    y: Math.sin(angle) * speed
-  });
-  Body.setAngularVelocity(playerCar, (Math.random() - 0.5) * 0.2);
-
-  launched = true;
-  scoringActive = true;
-  aimStart = null;
-  statusEl.textContent = 'Carnage in progress!';
+  const speed = 9 + power * 14;
+  Body.setVelocity(playerCar, { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed });
+  Body.setAngularVelocity(playerCar, (Math.random() - 0.5) * 0.25);
+  launched = true; scoringActive = true; aimStart = null;
+  statusEl.textContent = 'Carnage!';
 }
 
-// Mouse events
-canvas.addEventListener('mousedown', (e) => {
-  e.preventDefault();
-  startAim(e.clientX, e.clientY);
-});
-canvas.addEventListener('mousemove', (e) => {
-  e.preventDefault();
-  moveAim(e.clientX, e.clientY);
-});
-canvas.addEventListener('mouseup', (e) => {
-  e.preventDefault();
-  endAim();
-});
+canvas.addEventListener('mousedown', e => { e.preventDefault(); startAim(e.clientX, e.clientY); });
+canvas.addEventListener('mousemove', e => { e.preventDefault(); moveAim(e.clientX, e.clientY); });
+canvas.addEventListener('mouseup', e => { e.preventDefault(); endAim(); });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); if (e.touches[0]) startAim(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); if (e.touches[0]) moveAim(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+canvas.addEventListener('touchend', e => { e.preventDefault(); endAim(); }, { passive: false });
 
-// Touch events
-canvas.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  if (e.touches.length > 0) {
-    const t = e.touches[0];
-    startAim(t.clientX, t.clientY);
+function gameLoop() {
+  // Update particles
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.life -= 0.025; p.vx *= 0.98; p.vy *= 0.98;
+    return p.life > 0;
+  });
+  screenShake *= 0.85;
+
+  // Clear & draw
+  ctx.save();
+  if (screenShake > 0.5) {
+    ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
   }
-}, { passive: false });
+  drawBackground();
 
-canvas.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  if (e.touches.length > 0) {
-    const t = e.touches[0];
-    moveAim(t.clientX, t.clientY);
-  }
-}, { passive: false });
+  // Draw all bodies
+  Composite.allBodies(world).forEach(body => {
+    if (body.label === 'player') drawCar(body, true);
+    else if (body.label === 'traffic') drawCar(body, false);
+    else if (body.render && body.render.visible !== false) {
+      ctx.fillStyle = body.render.fillStyle || '#888';
+      const { x, y } = body.position;
+      const w = body.bounds.max.x - body.bounds.min.x;
+      const h = body.bounds.max.y - body.bounds.min.y;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(body.angle);
+      roundRect(ctx, -w/2, -h/2, w, h, 4);
+      ctx.fill();
+      ctx.restore();
+    }
+  });
 
-canvas.addEventListener('touchend', (e) => {
-  e.preventDefault();
-  endAim();
-}, { passive: false });
+  // Particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
 
-// Draw aim line + road markings
-Events.on(render, 'afterRender', () => {
-  const ctx = render.context;
+  // Aim line
   if (aimStart && aimCurrent && !launched) {
+    ctx.strokeStyle = '#f1c40f';
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(aimStart.x, aimStart.y);
     ctx.lineTo(aimCurrent.x, aimCurrent.y);
-    ctx.strokeStyle = '#ff0';
-    ctx.lineWidth = 4;
     ctx.stroke();
     const dist = Math.hypot(aimCurrent.x - aimStart.x, aimCurrent.y - aimStart.y);
-    ctx.fillStyle = '#ff0';
-    ctx.font = '16px sans-serif';
-    ctx.fillText(`Power: ${Math.min(100, Math.floor(dist / 2))}%`, aimCurrent.x + 12, aimCurrent.y);
-  }
-
-  // Road markings
-  ctx.save();
-  ctx.strokeStyle = '#f1c40f';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([20, 15]);
-  ctx.beginPath();
-  ctx.moveTo(450, 0); ctx.lineTo(450, 650);
-  ctx.moveTo(0, 325); ctx.lineTo(900, 325);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(400, 250 + i * 15); ctx.lineTo(500, 250 + i * 15);
-    ctx.moveTo(400, 390 + i * 15); ctx.lineTo(500, 390 + i * 15);
-    ctx.moveTo(250 + i * 15, 280); ctx.lineTo(250 + i * 15, 370);
-    ctx.moveTo(630 + i * 15, 280); ctx.lineTo(630 + i * 15, 370);
-    ctx.stroke();
+    ctx.fillStyle = '#f1c40f';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(Math.min(100, Math.floor(dist / 2.2)) + '%', aimCurrent.x + 12, aimCurrent.y);
   }
   ctx.restore();
-});
 
-// Timer
+  requestAnimationFrame(gameLoop);
+}
+
 setInterval(() => {
   if (scoringActive && timeLeft > 0) {
     timeLeft -= 0.1;
-    timerDisplayEl.textContent = `Time remaining: ${timeLeft.toFixed(1)}s`;
+    timerDisplayEl.textContent = `Time: ${timeLeft.toFixed(1)}s`;
     if (timeLeft <= 0) {
       scoringActive = false;
-      timeLeft = 0;
       timerDisplayEl.textContent = 'Time up!';
       endAttempt();
     }
@@ -368,40 +372,21 @@ function endAttempt() {
   scores.push(currentScore);
   if (currentScore > highScore) highScore = currentScore;
   highScoreEl.textContent = highScore;
-  statusEl.textContent = `Attempt ${attempt} score: ${currentScore}`;
-
+  statusEl.textContent = `Score: ${currentScore}`;
   if (attempt < 3) {
     nextBtn.style.display = 'inline-block';
-    nextBtn.textContent = `Next Attempt (${attempt + 1}/3)`;
+    nextBtn.textContent = `Next (${attempt + 1}/3)`;
   } else {
-    sessionComplete = true;
-    statusEl.innerHTML = `Scores: ${scores.join(', ')}<br>Highest (Goal): <span class="goal">${highScore}</span>`;
+    statusEl.innerHTML = `Scores: ${scores.join(', ')}<br>High: <span class="goal">${highScore}</span>`;
     continueBtn.style.display = 'inline-block';
   }
 }
 
-nextBtn.onclick = () => {
-  attempt++;
-  attemptNumEl.textContent = attempt;
-  resetScene();
-};
+nextBtn.onclick = () => { attempt++; attemptNumEl.textContent = attempt; resetScene(); };
+continueBtn.onclick = () => { attempt++; attemptNumEl.textContent = attempt; statusEl.textContent = `Beat ${highScore}!`; resetScene(); };
 
-continueBtn.onclick = () => {
-  attempt++;
-  attemptNumEl.textContent = attempt;
-  sessionComplete = false;
-  statusEl.textContent = `Beat the goal of ${highScore}!`;
-  resetScene();
-};
-
-// Initial setup
 resetScene();
-engine.world.gravity.scale = 0;
-
-// Register service worker for PWA if available
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+gameLoop();
 </script>
 </body>
 </html>
