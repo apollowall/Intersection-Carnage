@@ -227,16 +227,16 @@ function resetScene() {
   World.add(world, playerCar);
 
   const traffic = [
-    // On-screen starters so cars are immediately visible
+    // On-screen starters
     { x: 180, y: 355, w: 56, h: 28, vx: 3.8, color: '#f1c40f' },
     { x: 720, y: 295, w: 54, h: 28, vx: -3.8, color: '#2ecc71' },
-    { x: 475, y: 140, w: 28, h: 56, vy: 3.4, color: '#e67e22' },
-    { x: 425, y: 510, w: 28, h: 56, vy: -3.4, color: '#f39c12' },
-    // Off-screen cars that will enter
-    { x: -80, y: 355, w: 50, h: 26, vx: 4.0, color: '#3498db' },
-    { x: 980, y: 295, w: 52, h: 26, vx: -4.1, color: '#9b59b6' },
-    { x: 475, y: -80, w: 30, h: 54, vy: 3.8, color: '#1abc9c' },
-    { x: 425, y: 730, w: 30, h: 54, vy: -3.6, color: '#3498db' }
+    { x: 475, y: 140, w: 28, h: 56, vy: 3.4, color: '#3498db' },
+    { x: 425, y: 510, w: 28, h: 56, vy: -3.4, color: '#e67e22' },
+    // Off-screen cars that enter immediately
+    { x: -100, y: 355, w: 50, h: 26, vx: 4.2, color: '#3498db' },
+    { x: 1000, y: 295, w: 52, h: 26, vx: -4.2, color: '#9b59b6' },
+    { x: 475, y: -100, w: 30, h: 54, vy: 4.0, color: '#1abc9c' },
+    { x: 425, y: 750, w: 30, h: 54, vy: -3.8, color: '#3498db' }
   ];
   traffic.forEach(t => {
     const car = Bodies.rectangle(t.x, t.y, t.w, t.h, {
@@ -247,27 +247,26 @@ function resetScene() {
     World.add(world, car);
   });
 
-  // Spawn extra cars from off-screen during the 7 seconds
-  let spawnTimer = 0;
-  const spawnInterval = setInterval(() => {
+  // Continuous off-screen spawns while scoring is active
+  if (window.spawnInterval) clearInterval(window.spawnInterval);
+  window.spawnInterval = setInterval(() => {
     if (!scoringActive) return;
-    spawnTimer++;
-    if (spawnTimer % 8 === 0 && scoringActive) { // roughly every 0.8s
-      const dirs = [
-        { x: -60, y: 355, vx: 3.8 + Math.random(), color: '#f1c40f' },
-        { x: 960, y: 295, vx: -3.8 - Math.random(), color: '#2ecc71' },
-        { x: 475, y: -60, vy: 3.5 + Math.random(), color: '#e67e22' },
-        { x: 425, y: 710, vy: -3.5 - Math.random(), color: '#9b59b6' }
-      ];
-      const d = dirs[Math.floor(Math.random() * dirs.length)];
-      const car = Bodies.rectangle(d.x, d.y, 52, 28, {
-        label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.015, restitution: 0.5,
-        render: { fillStyle: d.color }
-      });
-      Body.setVelocity(car, { x: d.vx || 0, y: d.vy || 0 });
-      World.add(world, car);
-    }
-  }, 100);
+    const dirs = [
+      { x: -80, y: 355, vx: 3.6 + Math.random() * 1.2, color: '#f1c40f' },
+      { x: 980, y: 295, vx: -3.6 - Math.random() * 1.2, color: '#2ecc71' },
+      { x: 475, y: -80, vy: 3.4 + Math.random() * 1.2, color: '#3498db' },
+      { x: 425, y: 730, vy: -3.4 - Math.random() * 1.2, color: '#e67e22' },
+      { x: -80, y: 355, vx: 4.0, color: '#3498db' },
+      { x: 475, y: -80, vy: 3.8, color: '#9b59b6' }
+    ];
+    const d = dirs[Math.floor(Math.random() * dirs.length)];
+    const car = Bodies.rectangle(d.x, d.y, 52, 28, {
+      label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.015, restitution: 0.5,
+      render: { fillStyle: d.color }
+    });
+    Body.setVelocity(car, { x: d.vx || 0, y: d.vy || 0 });
+    World.add(world, car);
+  }, 700);
 
   // Objects
   const objs = [
