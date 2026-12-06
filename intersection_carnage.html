@@ -251,15 +251,19 @@ function resetScene() {
   if (window.spawnInterval) clearInterval(window.spawnInterval);
   window.spawnInterval = setInterval(() => {
     if (!scoringActive) return;
+    const colors = ['#f1c40f', '#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#f39c12'];
     const options = [
-      // From left edge, moving right
-      { x: -30, y: 355, vx: 7, color: '#f1c40f' },
-      // From right edge, moving left
-      { x: 930, y: 295, vx: -7, color: '#2ecc71' },
-      // From top edge, moving down
-      { x: 475, y: -30, vy: 6.5, color: '#3498db' },
-      // From bottom edge, moving up
-      { x: 425, y: 680, vy: -6.5, color: '#e67e22' }
+      // Left side, lower lane, moving right
+      { x: -40, y: 355, vx: 6.5 + Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
+      // Right side, upper lane, moving left
+      { x: 940, y: 295, vx: -6.5 - Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
+      // Top, right lane, moving down
+      { x: 475, y: -40, vy: 6 + Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
+      // Bottom, left lane, moving up
+      { x: 425, y: 690, vy: -6 - Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
+      // Extra variety on the other lanes
+      { x: -40, y: 310, vx: 6, color: colors[Math.floor(Math.random() * colors.length)] },
+      { x: 940, y: 340, vx: -6, color: colors[Math.floor(Math.random() * colors.length)] }
     ];
     const d = options[Math.floor(Math.random() * options.length)];
     const car = Bodies.rectangle(d.x, d.y, 50, 26, {
