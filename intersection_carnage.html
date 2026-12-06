@@ -213,10 +213,10 @@ function resetScene() {
   continueBtn.style.display = 'none';
 
   const walls = [
-    Bodies.rectangle(450, -30, 900, 60, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(450, 680, 900, 60, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(-30, 325, 60, 650, { isStatic: true, render: { visible: false } }),
-    Bodies.rectangle(930, 325, 60, 650, { isStatic: true, render: { visible: false } })
+    Bodies.rectangle(450, -60, 900, 40, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(450, 710, 900, 40, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(-60, 325, 40, 650, { isStatic: true, render: { visible: false } }),
+    Bodies.rectangle(960, 325, 40, 650, { isStatic: true, render: { visible: false } })
   ];
   World.add(world, walls);
 
@@ -252,21 +252,23 @@ function resetScene() {
   window.spawnInterval = setInterval(() => {
     if (!scoringActive) return;
     const dirs = [
-      { x: -80, y: 355, vx: 3.6 + Math.random() * 1.2, color: '#f1c40f' },
-      { x: 980, y: 295, vx: -3.6 - Math.random() * 1.2, color: '#2ecc71' },
-      { x: 475, y: -80, vy: 3.4 + Math.random() * 1.2, color: '#3498db' },
-      { x: 425, y: 730, vy: -3.4 - Math.random() * 1.2, color: '#e67e22' },
-      { x: -80, y: 355, vx: 4.0, color: '#3498db' },
-      { x: 475, y: -80, vy: 3.8, color: '#9b59b6' }
+      // Enter from left, heading right, on the lower lane
+      { x: 20, y: 355, vx: 5.5, color: '#f1c40f' },
+      // Enter from right, heading left, on the upper lane
+      { x: 880, y: 295, vx: -5.5, color: '#2ecc71' },
+      // Enter from top, heading down, on the right lane
+      { x: 475, y: 20, vy: 5.2, color: '#3498db' },
+      // Enter from bottom, heading up, on the left lane
+      { x: 425, y: 630, vy: -5.2, color: '#e67e22' }
     ];
     const d = dirs[Math.floor(Math.random() * dirs.length)];
     const car = Bodies.rectangle(d.x, d.y, 52, 28, {
-      label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.015, restitution: 0.5,
+      label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.01, restitution: 0.5,
       render: { fillStyle: d.color }
     });
     Body.setVelocity(car, { x: d.vx || 0, y: d.vy || 0 });
     World.add(world, car);
-  }, 700);
+  }, 600);
 
   // Objects
   const objs = [
