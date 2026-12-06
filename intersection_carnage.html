@@ -251,24 +251,28 @@ function resetScene() {
   if (window.spawnInterval) clearInterval(window.spawnInterval);
   window.spawnInterval = setInterval(() => {
     if (!scoringActive) return;
-    const dirs = [
-      // Enter from left, heading right, on the lower lane
-      { x: 20, y: 355, vx: 5.5, color: '#f1c40f' },
-      // Enter from right, heading left, on the upper lane
-      { x: 880, y: 295, vx: -5.5, color: '#2ecc71' },
-      // Enter from top, heading down, on the right lane
-      { x: 475, y: 20, vy: 5.2, color: '#3498db' },
-      // Enter from bottom, heading up, on the left lane
-      { x: 425, y: 630, vy: -5.2, color: '#e67e22' }
+    const options = [
+      // From left edge, moving right
+      { x: -30, y: 355, vx: 7, color: '#f1c40f' },
+      // From right edge, moving left
+      { x: 930, y: 295, vx: -7, color: '#2ecc71' },
+      // From top edge, moving down
+      { x: 475, y: -30, vy: 6.5, color: '#3498db' },
+      // From bottom edge, moving up
+      { x: 425, y: 680, vy: -6.5, color: '#e67e22' }
     ];
-    const d = dirs[Math.floor(Math.random() * dirs.length)];
-    const car = Bodies.rectangle(d.x, d.y, 52, 28, {
-      label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.01, restitution: 0.5,
+    const d = options[Math.floor(Math.random() * options.length)];
+    const car = Bodies.rectangle(d.x, d.y, 50, 26, {
+      label: 'traffic',
+      density: 0.0015,
+      friction: 0.02,
+      frictionAir: 0.005,
+      restitution: 0.4,
       render: { fillStyle: d.color }
     });
     Body.setVelocity(car, { x: d.vx || 0, y: d.vy || 0 });
     World.add(world, car);
-  }, 600);
+  }, 500);
 
   // Objects
   const objs = [
