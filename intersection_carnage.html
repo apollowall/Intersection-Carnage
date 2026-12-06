@@ -120,18 +120,18 @@ function drawCar(body, isPlayer = false) {
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(-26, -15, 52, 30, 5);
+  ctx.roundRect(-20, -14, 40, 28, 4);
   ctx.fill();
   ctx.fillStyle = '#111';
   ctx.beginPath();
-  ctx.roundRect(-18, -10, 36, 12, 2);
+  ctx.roundRect(-14, -9, 28, 10, 2);
   ctx.fill();
 
   const imgSrc = imageMap[color];
   const img = imgSrc ? carImages[imgSrc] : null;
   if (img && img.complete && img.naturalWidth > 0) {
-    const size = isPlayer ? 60 : 54;
-    ctx.drawImage(img, -size / 2, -size / 2, size, size);
+    const size = isPlayer ? 48 : 44;
+    ctx.drawImage(img, -size / 2, -size / 2.2, size, size * 0.7);
   }
 
   ctx.restore();
@@ -222,7 +222,7 @@ function resetScene() {
   ];
   World.add(world, walls);
 
-  playerCar = Bodies.rectangle(450, 530, 52, 30, {
+  playerCar = Bodies.rectangle(450, 530, 42, 24, {
     label: 'player', density: 0.002, friction: 0.05, frictionAir: 0.02, restitution: 0.45,
     render: { fillStyle: '#e74c3c' }
   });
@@ -239,7 +239,7 @@ function resetScene() {
     { x: 425, y: 750, w: 30, h: 54, vy: -3.8, color: '#3498db' }
   ];
   traffic.forEach(t => {
-    const car = Bodies.rectangle(t.x, t.y, t.w, t.h, {
+    const car = Bodies.rectangle(t.x, t.y, Math.min(t.w, 46), Math.min(t.h, 24), {
       label: 'traffic', density: 0.0018, friction: 0.04, frictionAir: 0.015, restitution: 0.5,
       render: { fillStyle: t.color }
     });
