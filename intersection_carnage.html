@@ -55,6 +55,7 @@ let launched = false, scoringActive = false, timeLeft = 7.0;
 let playerCar, aimStart = null, aimCurrent = null, gameOver = false;
 let particles = [];
 let screenShake = 0;
+
 const carImages = {};
 const imageMap = {
   '#e74c3c': 'workspaceartifactscar_red-1.jpg.png',
@@ -72,9 +73,11 @@ const objectImages = {
   sign: new Image(),
   pole: new Image()
 };
-objectImages.cart.src = 'vendor cart.png';
-objectImages.sign.src = 'Street sign.png';
-objectImages.pole.src = 'Street Light.png';
+objectImages.cart.src = 'cart.png';
+objectImages.sign.src = 'sign.png';
+objectImages.pole.src = 'pole.png';
+
+function loadCarImages() {
   const unique = [...new Set(Object.values(imageMap))];
   unique.forEach(src => {
     const img = new Image();
@@ -115,7 +118,6 @@ function drawCar(body, isPlayer = false) {
   ctx.translate(x, y);
   ctx.rotate(angle - Math.PI / 2);
 
-  // Always draw a colored car body so something is visible
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(-26, -15, 52, 30, 5);
@@ -125,7 +127,6 @@ function drawCar(body, isPlayer = false) {
   ctx.roundRect(-18, -10, 36, 12, 2);
   ctx.fill();
 
-  // Overlay image if it loaded
   const imgSrc = imageMap[color];
   const img = imgSrc ? carImages[imgSrc] : null;
   if (img && img.complete && img.naturalWidth > 0) {
@@ -151,11 +152,9 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawBackground() {
-  // Sky / distant buildings
   ctx.fillStyle = '#1a252f';
   ctx.fillRect(0, 0, 900, 650);
 
-  // Buildings
   ctx.fillStyle = '#2c3e50';
   for (let i = 0; i < 8; i++) {
     const bh = 80 + Math.sin(i) * 40;
@@ -169,19 +168,16 @@ function drawBackground() {
     ctx.fillStyle = '#2c3e50';
   }
 
-  // Sidewalks
   ctx.fillStyle = '#7f8c8d';
   ctx.fillRect(0, 200, 900, 50);
   ctx.fillRect(0, 400, 900, 50);
   ctx.fillRect(250, 0, 50, 650);
   ctx.fillRect(600, 0, 50, 650);
 
-  // Road
   ctx.fillStyle = '#2c3e50';
   ctx.fillRect(0, 250, 900, 150);
   ctx.fillRect(300, 0, 300, 650);
 
-  // Lane markings
   ctx.strokeStyle = '#f1c40f';
   ctx.lineWidth = 3;
   ctx.setLineDash([25, 18]);
@@ -191,7 +187,6 @@ function drawBackground() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Crosswalks
   ctx.strokeStyle = '#ecf0f1';
   ctx.lineWidth = 3;
   for (let i = 0; i < 5; i++) {
@@ -234,12 +229,10 @@ function resetScene() {
   World.add(world, playerCar);
 
   const traffic = [
-    // On-screen starters
     { x: 180, y: 355, w: 56, h: 28, vx: 3.8, color: '#f1c40f' },
     { x: 720, y: 295, w: 54, h: 28, vx: -3.8, color: '#2ecc71' },
     { x: 475, y: 140, w: 28, h: 56, vy: 3.4, color: '#3498db' },
     { x: 425, y: 510, w: 28, h: 56, vy: -3.4, color: '#e67e22' },
-    // Off-screen cars that enter immediately
     { x: -100, y: 355, w: 50, h: 26, vx: 4.2, color: '#3498db' },
     { x: 1000, y: 295, w: 52, h: 26, vx: -4.2, color: '#9b59b6' },
     { x: 475, y: -100, w: 30, h: 54, vy: 4.0, color: '#1abc9c' },
@@ -254,38 +247,25 @@ function resetScene() {
     World.add(world, car);
   });
 
-  // Continuous off-screen spawns while scoring is active
   if (window.spawnInterval) clearInterval(window.spawnInterval);
   window.spawnInterval = setInterval(() => {
     if (!scoringActive) return;
     const colors = ['#f1c40f', '#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#f39c12'];
     const options = [
-      // Left side, lower lane, moving right
       { x: -40, y: 355, vx: 6.5 + Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
-      // Right side, upper lane, moving left
       { x: 940, y: 295, vx: -6.5 - Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
-      // Top, right lane, moving down
       { x: 475, y: -40, vy: 6 + Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
-      // Bottom, left lane, moving up
-      { x: 425, y: 690, vy: -6 - Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] },
-      // Extra variety on the other lanes
-      { x: -40, y: 310, vx: 6, color: colors[Math.floor(Math.random() * colors.length)] },
-      { x: 940, y: 340, vx: -6, color: colors[Math.floor(Math.random() * colors.length)] }
+      { x: 425, y: 690, vy: -6 - Math.random() * 1.5, color: colors[Math.floor(Math.random() * colors.length)] }
     ];
     const d = options[Math.floor(Math.random() * options.length)];
     const car = Bodies.rectangle(d.x, d.y, 50, 26, {
-      label: 'traffic',
-      density: 0.0015,
-      friction: 0.02,
-      frictionAir: 0.005,
-      restitution: 0.4,
+      label: 'traffic', density: 0.0015, friction: 0.02, frictionAir: 0.005, restitution: 0.4,
       render: { fillStyle: d.color }
     });
     Body.setVelocity(car, { x: d.vx || 0, y: d.vy || 0 });
     World.add(world, car);
   }, 500);
 
-  // Objects
   const objs = [
     { x: 170, y: 190, w: 42, h: 32, color: '#8e44ad', label: 'cart' },
     { x: 730, y: 190, w: 40, h: 34, color: '#8e44ad', label: 'cart' },
@@ -321,7 +301,6 @@ Events.on(engine, 'collisionStart', (e) => {
       if (rel > 7) pts = Math.floor(pts * 1.6);
       currentScore += pts;
       currentScoreEl.textContent = currentScore;
-
       const mx = (a.position.x + b.position.x) / 2;
       const my = (a.position.y + b.position.y) / 2;
       createParticle(mx, my, '#ff6b6b', Math.min(16, Math.floor(rel)));
@@ -353,21 +332,18 @@ canvas.addEventListener('touchmove', e => { e.preventDefault(); if (e.touches[0]
 canvas.addEventListener('touchend', e => { e.preventDefault(); endAim(); }, { passive: false });
 
 function gameLoop() {
-  // Update particles
   particles = particles.filter(p => {
     p.x += p.vx; p.y += p.vy; p.life -= 0.025; p.vx *= 0.98; p.vy *= 0.98;
     return p.life > 0;
   });
   screenShake *= 0.85;
 
-  // Clear & draw
   ctx.save();
   if (screenShake > 0.5) {
     ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
   }
   drawBackground();
 
-  // Draw all bodies
   Composite.allBodies(world).forEach(body => {
     if (body.label === 'player') drawCar(body, true);
     else if (body.label === 'traffic') drawCar(body, false);
@@ -389,20 +365,8 @@ function gameLoop() {
       }
       ctx.restore();
     }
-      ctx.fillStyle = body.render.fillStyle || '#888';
-      const { x, y } = body.position;
-      const w = body.bounds.max.x - body.bounds.min.x;
-      const h = body.bounds.max.y - body.bounds.min.y;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(body.angle);
-      roundRect(ctx, -w/2, -h/2, w, h, 4);
-      ctx.fill();
-      ctx.restore();
-    }
   });
 
-  // Particles
   particles.forEach(p => {
     ctx.globalAlpha = p.life;
     ctx.fillStyle = p.color;
@@ -412,7 +376,6 @@ function gameLoop() {
   });
   ctx.globalAlpha = 1;
 
-  // Aim line
   if (aimStart && aimCurrent && !launched) {
     ctx.strokeStyle = '#f1c40f';
     ctx.lineWidth = 4;
