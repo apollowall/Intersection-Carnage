@@ -57,14 +57,14 @@ let particles = [];
 let screenShake = 0;
 const carImages = {};
 const imageMap = {
-  '#e74c3c': 'workspaceartifactscar_red-1.jpg',
-  '#f1c40f': 'workspaceartifactscar_taxi-2.jpg',
-  '#3498db': 'workspaceartifactscar_blue-7.jpg',
-  '#2ecc71': 'workspaceartifactscar_green-8.jpg',
-  '#9b59b6': 'workspaceartifactscar_blue-7.jpg',
-  '#e67e22': 'workspaceartifactscar_taxi-2.jpg',
-  '#1abc9c': 'workspaceartifactscar_green-8.jpg',
-  '#f39c12': 'workspaceartifactscar_taxi-2.jpg'
+  '#e74c3c': 'workspaceartifactscar_red-1.jpg.png',
+  '#f1c40f': 'workspaceartifactscar_taxi-2.jpg.png',
+  '#3498db': 'workspaceartifactscar_blue-7.jpg.png',
+  '#2ecc71': 'workspaceartifactscar_green-8.jpg.png',
+  '#9b59b6': 'workspaceartifactscar_blue-7.jpg.png',
+  '#e67e22': 'workspaceartifactscar_taxi-2.jpg.png',
+  '#1abc9c': 'workspaceartifactscar_green-8.jpg.png',
+  '#f39c12': 'workspaceartifactscar_taxi-2.jpg.png'
 };
 
 function loadCarImages() {
@@ -103,7 +103,7 @@ function drawCar(body, isPlayer = false) {
   const { x, y } = body.position;
   const angle = body.angle;
   const color = body.render.fillStyle || '#e74c3c';
-  const imgSrc = imageMap[color] || 'workspaceartifactscar_red-1.jpg';
+  const imgSrc = imageMap[color] || 'workspaceartifactscar_red-1.jpg.png';
   const img = carImages[imgSrc];
 
   ctx.save();
