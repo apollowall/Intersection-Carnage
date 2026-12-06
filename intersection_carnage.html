@@ -67,7 +67,14 @@ const imageMap = {
   '#f39c12': 'workspaceartifactscar_taxi-2.jpg.png'
 };
 
-function loadCarImages() {
+const objectImages = {
+  cart: new Image(),
+  sign: new Image(),
+  pole: new Image()
+};
+objectImages.cart.src = 'cart.png';
+objectImages.sign.src = 'sign.png';
+objectImages.pole.src = 'pole.png';
   const unique = [...new Set(Object.values(imageMap))];
   unique.forEach(src => {
     const img = new Image();
@@ -287,7 +294,11 @@ function resetScene() {
     { x: 270, y: 230, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
     { x: 630, y: 230, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
     { x: 270, y: 420, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
-    { x: 630, y: 420, w: 14, h: 55, color: '#f1c40f', label: 'sign' }
+    { x: 630, y: 420, w: 14, h: 55, color: '#f1c40f', label: 'sign' },
+    { x: 200, y: 250, w: 12, h: 60, color: '#95a5a6', label: 'pole' },
+    { x: 700, y: 250, w: 12, h: 60, color: '#95a5a6', label: 'pole' },
+    { x: 200, y: 400, w: 12, h: 60, color: '#95a5a6', label: 'pole' },
+    { x: 700, y: 400, w: 12, h: 60, color: '#95a5a6', label: 'pole' }
   ];
   objs.forEach(o => {
     World.add(world, Bodies.rectangle(o.x, o.y, o.w, o.h, {
@@ -360,7 +371,24 @@ function gameLoop() {
   Composite.allBodies(world).forEach(body => {
     if (body.label === 'player') drawCar(body, true);
     else if (body.label === 'traffic') drawCar(body, false);
-    else if (body.render && body.render.visible !== false) {
+    else if (body.label === 'cart' || body.label === 'sign' || body.label === 'pole') {
+      const img = objectImages[body.label];
+      const { x, y } = body.position;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(body.angle);
+      if (img && img.complete && img.naturalWidth > 0) {
+        const size = body.label === 'cart' ? 50 : 40;
+        ctx.drawImage(img, -size/2, -size/2, size, size);
+      } else {
+        ctx.fillStyle = body.render.fillStyle || '#888';
+        const w = body.bounds.max.x - body.bounds.min.x;
+        const h = body.bounds.max.y - body.bounds.min.y;
+        roundRect(ctx, -w/2, -h/2, w, h, 4);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
       ctx.fillStyle = body.render.fillStyle || '#888';
       const { x, y } = body.position;
       const w = body.bounds.max.x - body.bounds.min.x;
