@@ -103,30 +103,22 @@ function drawCar(body, isPlayer = false) {
   const { x, y } = body.position;
   const angle = body.angle;
   const color = body.render.fillStyle || '#e74c3c';
-  const imgSrc = imageMap[color] || 'car_red.jpg';
+  const imgSrc = imageMap[color] || 'workspaceartifactscar_red-1.jpg';
   const img = carImages[imgSrc];
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle);
-
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 28, 14, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Cars face "up" in the image; Matter angle 0 is right, so offset by -90 degrees
+  ctx.rotate(angle - Math.PI / 2);
 
   if (img && img.complete && img.naturalWidth > 0) {
-    const size = isPlayer ? 58 : 54;
-    ctx.drawImage(img, -size/2, -size/2, size, size * 0.55);
+    const size = isPlayer ? 62 : 56;
+    ctx.drawImage(img, -size / 2, -size / 2, size, size);
   } else {
-    // Fallback procedural car
-    const w = 52, h = 28;
+    // Minimal fallback only if image fails to load
     ctx.fillStyle = color;
-    roundRect(ctx, -w/2, -h/2, w, h, 5);
-    ctx.fill();
-    ctx.fillStyle = '#111';
-    roundRect(ctx, -w/2 + 6, -h/2 + 5, w - 12, h * 0.4, 2);
+    ctx.beginPath();
+    ctx.roundRect(-24, -14, 48, 28, 4);
     ctx.fill();
   }
 
